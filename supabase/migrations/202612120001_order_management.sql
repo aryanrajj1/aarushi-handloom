@@ -123,6 +123,7 @@ drop trigger if exists orders_record_status_change on public.orders;
 create trigger orders_record_status_change
 after update of status on public.orders
 for each row execute function public.record_order_status_change();
+revoke all on function public.record_order_status_change() from public, anon, authenticated;
 
 create or replace function public.set_order_request_updated_at()
 returns trigger
