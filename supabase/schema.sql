@@ -8,7 +8,9 @@ create table if not exists public.admin_users (
 
 create or replace function public.is_store_admin()
 returns boolean language sql stable security definer set search_path = pg_catalog, public
-as $$ select exists (select 1 from public.admin_users where user_id = auth.uid()); $$;
+as $ select exists (select 1 from public.admin_users where user_id = auth.uid()); $;
+revoke all on function public.is_store_admin() from public, anon;
+grant execute on function public.is_store_admin() to authenticated;
 
 create table if not exists public.categories (
   id uuid primary key default gen_random_uuid(),
@@ -65,7 +67,9 @@ alter table public.orders enable row level security;
 
 -- Public can view active catalogue and delivery charges. Only admin can change them.
 drop policy if exists "public read active categories" on public.categories;
-create policy "public read active categories" on public.categories for select using (is_active = true or public.is_store_admin());
+drop policy if exists "authenticated read categories" on public.categories;
+create policy "public read active categories" on public.categories for select to anon using (is_active = true);
+create policy "authenticated read categories" on public.categories for select to authenticated using (is_active = true or public.is_store_admin());
 drop policy if exists "admin manage categories" on public.categories;
 drop policy if exists "admin insert categories" on public.categories;
 drop policy if exists "admin update categories" on public.categories;
@@ -75,7 +79,9 @@ create policy "admin update categories" on public.categories for update to authe
 create policy "admin delete categories" on public.categories for delete to authenticated using (public.is_store_admin());
 
 drop policy if exists "public read active products" on public.products;
-create policy "public read active products" on public.products for select using (is_active = true or public.is_store_admin());
+drop policy if exists "authenticated read products" on public.products;
+create policy "public read active products" on public.products for select to anon using (is_active = true);
+create policy "authenticated read products" on public.products for select to authenticated using (is_active = true or public.is_store_admin());
 drop policy if exists "admin manage products" on public.products;
 drop policy if exists "admin insert products" on public.products;
 drop policy if exists "admin update products" on public.products;
@@ -85,7 +91,9 @@ create policy "admin update products" on public.products for update to authentic
 create policy "admin delete products" on public.products for delete to authenticated using (public.is_store_admin());
 
 drop policy if exists "public read delivery slabs" on public.delivery_slabs;
-create policy "public read delivery slabs" on public.delivery_slabs for select using (is_active = true or public.is_store_admin());
+drop policy if exists "authenticated read delivery slabs" on public.delivery_slabs;
+create policy "public read delivery slabs" on public.delivery_slabs for select to anon using (is_active = true);
+create policy "authenticated read delivery slabs" on public.delivery_slabs for select to authenticated using (is_active = true or public.is_store_admin());
 drop policy if exists "admin manage delivery slabs" on public.delivery_slabs;
 drop policy if exists "admin insert delivery slabs" on public.delivery_slabs;
 drop policy if exists "admin update delivery slabs" on public.delivery_slabs;
@@ -101,9 +109,9 @@ create policy "customer can place order" on public.orders for insert with check 
   and lower(area) like '%munger%'
 );
 drop policy if exists "admin read orders" on public.orders;
-create policy "admin read orders" on public.orders for select using (public.is_store_admin());
+create policy "admin read orders" on public.orders for select to authenticated using (public.is_store_admin());
 drop policy if exists "admin update orders" on public.orders;
-create policy "admin update orders" on public.orders for update using (public.is_store_admin()) with check (public.is_store_admin());
+create policy "admin update orders" on public.orders for update to authenticated using (public.is_store_admin()) with check (public.is_store_admin());
 
 -- Product image storage bucket (public read; authenticated store admins upload/delete).
 insert into storage.buckets (id, name, public) values ('products','products',true) on conflict (id) do nothing;
