@@ -6,6 +6,7 @@ create table if not exists public.product_colors (
   id uuid primary key default gen_random_uuid(),
   product_id uuid not null references public.products(id) on delete cascade,
   color_name text not null check (char_length(trim(color_name)) between 1 and 40),
+  is_active boolean not null default true,
   created_at timestamptz not null default now(),
   unique(product_id, color_name),
   unique(id, product_id)
@@ -28,6 +29,7 @@ create table if not exists public.product_variants (
   color_id uuid not null,
   size text not null check (char_length(trim(size)) between 1 and 20),
   stock integer not null default 0 check (stock >= 0),
+  is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint product_variants_product_fk foreign key(product_id)
@@ -48,7 +50,7 @@ drop policy if exists "public read product colors" on public.product_colors;
 create policy "public read product colors" on public.product_colors
   for select using (exists (
     select 1 from public.products p where p.id=product_id
-      and (p.is_active=true or public.is_store_admin())
+      and ((p.is_active=true and product_colors.is_active=true) or public.is_store_admin())
   ));
 drop policy if exists "admin manage product colors" on public.product_colors;
 create policy "admin manage product colors" on public.product_colors
@@ -58,7 +60,7 @@ drop policy if exists "public read product color images" on public.product_color
 create policy "public read product color images" on public.product_color_images
   for select using (exists (
     select 1 from public.product_colors c join public.products p on p.id=c.product_id
-    where c.id=color_id and (p.is_active=true or public.is_store_admin())
+    where c.id=color_id and ((p.is_active=true and c.is_active=true) or public.is_store_admin())
   ));
 drop policy if exists "admin manage product color images" on public.product_color_images;
 create policy "admin manage product color images" on public.product_color_images
@@ -68,7 +70,7 @@ drop policy if exists "public read product variants" on public.product_variants;
 create policy "public read product variants" on public.product_variants
   for select using (exists (
     select 1 from public.products p where p.id=product_id
-      and (p.is_active=true or public.is_store_admin())
+      and ((p.is_active=true and product_variants.is_active=true) or public.is_store_admin())
   ));
 drop policy if exists "admin manage product variants" on public.product_variants;
 create policy "admin manage product variants" on public.product_variants
@@ -121,7 +123,7 @@ begin
       where nullif(value->>'variant_id','') is not null
       group by (value->>'variant_id')::uuid
     ) requested join public.product_variants v on v.id=requested.variant_id
-    where requested.requested_qty>v.stock
+    where not v.is_active or requested.requested_qty>v.stock
   ) then raise exception 'Selected colour and size have insufficient stock'; end if;
 
   if exists (
@@ -141,7 +143,7 @@ begin
     v_variant_id := nullif(v_item->>'variant_id','')::uuid;
     if v_variant_id is not null then
       select * into v_variant from public.product_variants where id=v_variant_id for update;
-      if not found or v_variant.stock<v_qty then raise exception 'Selected colour and size are out of stock'; end if;
+      if not found or not v_variant.is_active or v_variant.stock<v_qty then raise exception 'Selected colour and size are out of stock'; end if;
       if v_variant.product_id <> (v_item->>'product_id')::uuid then
         raise exception 'Selected variant does not belong to this product';
       end if;
