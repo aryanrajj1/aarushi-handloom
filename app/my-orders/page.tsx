@@ -22,7 +22,7 @@ export default function MyOrders(){
  const [files,setFiles]=useState<File[]>([]);
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState('');
- useEffect(()=>{try{const v=JSON.parse(localStorage.getItem('ah-orders')||'[]');if(Array.isArray(v))setSaved(v)}catch{}},[]);
+ useEffect(()=>{let live=true;(async()=>{let current:SavedOrder[]=[];try{const v=JSON.parse(localStorage.getItem('ah-orders')||'[]');if(Array.isArray(v))current=v}catch{};try{const last=JSON.parse(localStorage.getItem('ah-last-order')||'null');if(supabase&&last?.ref&&last?.phone&&!current.some(s=>String(s.ref).toLowerCase()===String(last.ref).toLowerCase())){const {data,error}=await supabase.rpc('claim_legacy_order_access_v1',{p_ref:String(last.ref),p_phone:String(last.phone)});if(error)throw error;if(data?.id&&data?.access_token){const migrated:SavedOrder={id:data.id,token:data.access_token,ref:String(last.ref),phone:String(last.phone)};current=[migrated,...current];try{localStorage.setItem('ah-orders',JSON.stringify(current))}catch{}}}}catch(e){if(live)setError(e instanceof Error?e.message:'Could not restore access to your previous order.')}if(live)setSaved(current)})();return()=>{live=false}},[]);
  useEffect(()=>{if(!saved.length){setLoading(false);return}if(!supabase){setError('Store database is not configured.');setLoading(false);return}
   let live=true;
   (async()=>{const results=await Promise.all(saved.map(async s=>{const {data,error}=await supabase!.rpc('get_customer_order_v2',{p_order_id:s.id,p_access_token:s.token});if(error)throw error;return data as OrderData|null}));if(!live)return;setOrders(results.filter(Boolean) as OrderData[]);setLoading(false)})().catch(e=>{if(live){setError(e.message||'Could not load your orders.');setLoading(false)}});
