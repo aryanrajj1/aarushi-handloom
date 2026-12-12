@@ -1,0 +1,44 @@
+'use client';
+import {useEffect,useState} from 'react';import Link from 'next/link';import {supabase} from '../../lib/supabase';
+type TrackOrder={ref:string;customer_name:string;status:string;delivery_time:string|null;subtotal:number;delivery_charge:number;delivery_charge_set:boolean;total:number;items:any[];created_at:string};
+const steps=[['pending','Placed'],['accepted','Accepted'],['preparing','Preparing'],['out_for_delivery','On the way'],['delivered','Delivered']];
+const messages:Record<string,string>={pending:'Your order is placed. The store will confirm it soon.',accepted:'Your order is accepted by the store.',preparing:'Your order is being prepared.',out_for_delivery:'Your order is out for delivery.',delivered:'Your order has been delivered. Thank you for shopping with us!',rejected:'Sorry, the store could not accept this order. Please call the store for details.'};
+export default function Track(){
+ const [ref,setRef]=useState('');const [phone,setPhone]=useState('');const [order,setOrder]=useState<TrackOrder|null>(null);const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);
+ async function lookup(r:string,p:string,quiet=false){
+  if(!supabase){setMsg('Store database is not configured yet.');return}
+  if(r.trim().length<8||!/^\d{10}$/.test(p.trim())){setMsg('Enter the 8-character order reference and your 10-digit mobile number.');return}
+  if(!quiet)setBusy(true);
+  const {data,error}=await supabase.rpc('track_customer_order',{p_ref:r.trim(),p_phone:p.trim()});
+  setBusy(false);
+  if(error){if(!quiet)setMsg('Could not load your order. Please try again.');return}
+  const row=Array.isArray(data)?data[0]:data;
+  if(!row){if(!quiet){setOrder(null);setMsg('No order found. Please check the reference and the mobile number you used while ordering.')}return}
+  setMsg('');setOrder(row as TrackOrder);
+  try{localStorage.setItem('ah-last-order',JSON.stringify({ref:r.trim().toUpperCase(),phone:p.trim()}))}catch{}
+ }
+ useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem('ah-last-order')||'null');if(saved?.ref&&saved?.phone){setRef(saved.ref);setPhone(saved.phone);lookup(saved.ref,saved.phone)}}catch{}},[]);
+ useEffect(()=>{if(!order)return;const t=setInterval(()=>lookup(ref,phone,true),30000);return()=>clearInterval(t)},[order,ref,phone]);
+ const cur=order?steps.findIndex(s=>s[0]===order.status):-1;
+ return <main className="wrap" style={{padding:'42px 0 70px',maxWidth:680}}>
+  <Link href="/" className="muted" style={{fontSize:13}}>← Back to store</Link>
+  <h1 className="serif" style={{fontSize:38}}>Track your order</h1>
+  <section className="panel">
+   <div className="formrow"><label className="label">Order reference (8 characters)</label><input className="field" value={ref} onChange={e=>setRef(e.target.value.toUpperCase())} placeholder="Example: 1A2B3C4D" maxLength={8}/></div>
+   <div className="formrow"><label className="label">Mobile number used for the order</label><input className="field" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="10-digit mobile number" maxLength={10}/></div>
+   {msg&&<p style={{color:'#a23d2f',fontSize:13}}>{msg}</p>}
+   <button className="btn" style={{width:'100%',marginTop:10}} onClick={()=>lookup(ref,phone)} disabled={busy}>{busy?'CHECKING...':'SHOW MY ORDER'}</button>
+  </section>
+  {order&&<section className="panel" style={{marginTop:20}}>
+   <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}><div><b>Order #{order.ref}</b><div className="muted" style={{fontSize:12}}>{new Date(order.created_at).toLocaleString('en-IN')}</div></div><span className="chip active">{order.status.replace(/_/g,' ').toUpperCase()}</span></div>
+   <p style={{fontSize:15,lineHeight:1.6}}>{messages[order.status]||''}</p>
+   {order.status!=='rejected'&&<div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'14px 0'}}>{steps.map((s,i)=><span key={s[0]} className={`chip ${i<=cur?'active':''}`} style={{padding:'7px 12px',fontSize:12}}>{s[1]}</span>)}</div>}
+   <div className="notice" style={{marginBottom:16}}><b>Delivery time:</b> {order.delivery_time||'The store will confirm your delivery time soon.'}</div>
+   <div style={{borderTop:'1px solid var(--line)',paddingTop:12}}>{order.items?.map((i:any,n:number)=><div key={n} style={{display:'flex',justifyContent:'space-between',gap:10,fontSize:13,padding:'6px 0'}}><span style={{display:'flex',alignItems:'center',gap:8}}>{i.image&&<img src={i.image} alt="" style={{width:34,height:42,objectFit:'cover',borderRadius:3}}/>}<span>{i.name} · Size {i.size}{i.color?` · Colour: ${i.color}`:''} × {i.quantity}</span></span><b>₹{Number(i.price)*Number(i.quantity)}</b></div>)}</div>
+   <div style={{display:'flex',justifyContent:'space-between',marginTop:12,fontSize:13}}><span>Items total</span><b>₹{order.subtotal}</b></div>
+   <div style={{display:'flex',justifyContent:'space-between',marginTop:8,fontSize:13}}><span>Delivery charge</span><b>{order.delivery_charge_set?`₹${order.delivery_charge}`:'Will be confirmed by store'}</b></div>
+   <div style={{display:'flex',justifyContent:'space-between',borderTop:'1px solid var(--line)',paddingTop:14,marginTop:14,fontSize:17}}><b>{order.delivery_charge_set?'Total to pay':'Total (without delivery)'}</b><b>₹{order.total}</b></div>
+   <p className="muted" style={{fontSize:12,marginTop:10}}>Payment: Cash on Delivery. This page refreshes automatically every 30 seconds.</p>
+   <p style={{fontSize:13}}>Need help? Call the store: <a href="tel:8210778145"><b>8210778145</b></a></p>
+  </section>}
+ </main>}
