@@ -152,7 +152,8 @@ begin
       end if;
       select * into v_product from public.products where id=v_variant.product_id and is_active=true;
       if not found then raise exception 'One of the selected products is unavailable'; end if;
-      select c.color_name into v_color from public.product_colors c where c.id=v_variant.color_id;
+      select c.color_name into v_color from public.product_colors c where c.id=v_variant.color_id and c.is_active=true;
+      if not found then raise exception 'Selected colour is no longer available'; end if;
       v_size := v_variant.size;
       select coalesce(jsonb_agg(i.image_url order by i.sort_order,i.created_at),'[]'::jsonb)
         into v_images from public.product_color_images i where i.color_id=v_variant.color_id;
