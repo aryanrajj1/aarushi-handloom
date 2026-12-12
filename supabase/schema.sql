@@ -7,8 +7,14 @@ create table if not exists public.admin_users (
 );
 
 create or replace function public.is_store_admin()
-returns boolean language sql stable security definer set search_path = public
-as $$ select exists (select 1 from public.admin_users where user_id = auth.uid()); $$;
+returns boolean language sql stable security invoker set search_path = pg_catalog, public
+as $function$ select exists (select 1 from public.admin_users where user_id = auth.uid()); $function$;
+grant select on public.admin_users to authenticated;
+drop policy if exists "users can check own admin membership" on public.admin_users;
+create policy "users can check own admin membership" on public.admin_users
+  for select to authenticated using (user_id = (select auth.uid()));
+revoke all on function public.is_store_admin() from public, anon;
+grant execute on function public.is_store_admin() to authenticated;
 
 create table if not exists public.categories (
   id uuid primary key default gen_random_uuid(),
@@ -65,19 +71,40 @@ alter table public.orders enable row level security;
 
 -- Public can view active catalogue and delivery charges. Only admin can change them.
 drop policy if exists "public read active categories" on public.categories;
-create policy "public read active categories" on public.categories for select using (is_active = true or public.is_store_admin());
+drop policy if exists "authenticated read categories" on public.categories;
+create policy "public read active categories" on public.categories for select to anon using (is_active = true);
+create policy "authenticated read categories" on public.categories for select to authenticated using (is_active = true or public.is_store_admin());
 drop policy if exists "admin manage categories" on public.categories;
-create policy "admin manage categories" on public.categories for all using (public.is_store_admin()) with check (public.is_store_admin());
+drop policy if exists "admin insert categories" on public.categories;
+drop policy if exists "admin update categories" on public.categories;
+drop policy if exists "admin delete categories" on public.categories;
+create policy "admin insert categories" on public.categories for insert to authenticated with check (public.is_store_admin());
+create policy "admin update categories" on public.categories for update to authenticated using (public.is_store_admin()) with check (public.is_store_admin());
+create policy "admin delete categories" on public.categories for delete to authenticated using (public.is_store_admin());
 
 drop policy if exists "public read active products" on public.products;
-create policy "public read active products" on public.products for select using (is_active = true or public.is_store_admin());
+drop policy if exists "authenticated read products" on public.products;
+create policy "public read active products" on public.products for select to anon using (is_active = true);
+create policy "authenticated read products" on public.products for select to authenticated using (is_active = true or public.is_store_admin());
 drop policy if exists "admin manage products" on public.products;
-create policy "admin manage products" on public.products for all using (public.is_store_admin()) with check (public.is_store_admin());
+drop policy if exists "admin insert products" on public.products;
+drop policy if exists "admin update products" on public.products;
+drop policy if exists "admin delete products" on public.products;
+create policy "admin insert products" on public.products for insert to authenticated with check (public.is_store_admin());
+create policy "admin update products" on public.products for update to authenticated using (public.is_store_admin()) with check (public.is_store_admin());
+create policy "admin delete products" on public.products for delete to authenticated using (public.is_store_admin());
 
 drop policy if exists "public read delivery slabs" on public.delivery_slabs;
-create policy "public read delivery slabs" on public.delivery_slabs for select using (is_active = true or public.is_store_admin());
+drop policy if exists "authenticated read delivery slabs" on public.delivery_slabs;
+create policy "public read delivery slabs" on public.delivery_slabs for select to anon using (is_active = true);
+create policy "authenticated read delivery slabs" on public.delivery_slabs for select to authenticated using (is_active = true or public.is_store_admin());
 drop policy if exists "admin manage delivery slabs" on public.delivery_slabs;
-create policy "admin manage delivery slabs" on public.delivery_slabs for all using (public.is_store_admin()) with check (public.is_store_admin());
+drop policy if exists "admin insert delivery slabs" on public.delivery_slabs;
+drop policy if exists "admin update delivery slabs" on public.delivery_slabs;
+drop policy if exists "admin delete delivery slabs" on public.delivery_slabs;
+create policy "admin insert delivery slabs" on public.delivery_slabs for insert to authenticated with check (public.is_store_admin());
+create policy "admin update delivery slabs" on public.delivery_slabs for update to authenticated using (public.is_store_admin()) with check (public.is_store_admin());
+create policy "admin delete delivery slabs" on public.delivery_slabs for delete to authenticated using (public.is_store_admin());
 
 drop policy if exists "customer can place order" on public.orders;
 create policy "customer can place order" on public.orders for insert with check (
@@ -86,9 +113,9 @@ create policy "customer can place order" on public.orders for insert with check 
   and lower(area) like '%munger%'
 );
 drop policy if exists "admin read orders" on public.orders;
-create policy "admin read orders" on public.orders for select using (public.is_store_admin());
+create policy "admin read orders" on public.orders for select to authenticated using (public.is_store_admin());
 drop policy if exists "admin update orders" on public.orders;
-create policy "admin update orders" on public.orders for update using (public.is_store_admin()) with check (public.is_store_admin());
+create policy "admin update orders" on public.orders for update to authenticated using (public.is_store_admin()) with check (public.is_store_admin());
 
 -- Product image storage bucket (public read; authenticated store admins upload/delete).
 insert into storage.buckets (id, name, public) values ('products','products',true) on conflict (id) do nothing;
