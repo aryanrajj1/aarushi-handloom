@@ -20,6 +20,9 @@ create table if not exists public.product_color_images (
   created_at timestamptz not null default now()
 );
 
+alter table public.product_colors add column if not exists is_active boolean not null default true;
+alter table public.product_variants add column if not exists is_active boolean not null default true;
+
 create index if not exists product_color_images_color_sort_idx
   on public.product_color_images(color_id, sort_order, created_at);
 
