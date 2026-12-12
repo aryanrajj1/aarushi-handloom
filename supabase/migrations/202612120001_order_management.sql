@@ -190,12 +190,16 @@ begin
   -- Reject aggregate quantities that exceed stock, including duplicate cart lines.
   if exists (
     select 1
-    from jsonb_array_elements(p_items) e
-    group by (e->>'product_id')::uuid
-    having sum((e->>'quantity')::integer) >
-      (select p.stock from public.products p where p.id = (e->>'product_id')::uuid)
+    from (
+      select (value->>'product_id')::uuid as product_id,
+             sum((value->>'quantity')::integer) as requested_qty
+      from jsonb_array_elements(p_items)
+      group by (value->>'product_id')::uuid
+    ) cart
+    left join public.products p on p.id = cart.product_id
+    where p.id is null or p.is_active = false or cart.requested_qty > p.stock
   ) then
-    raise exception 'Insufficient stock for one or more products';
+    raise exception 'One or more products are unavailable or have insufficient stock';
   end if;
 
   for v_item in select value from jsonb_array_elements(p_items) loop
