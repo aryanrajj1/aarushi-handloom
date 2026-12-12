@@ -192,6 +192,10 @@ begin
 end;
 $$;
 
+-- Disable the previous v2 checkout RPC: otherwise callers could bypass the
+-- colour/size variant inventory by submitting the legacy product-level stock.
+revoke all on function public.place_customer_order_v2(text,text,text,text,text,jsonb,uuid) from public, anon, authenticated;
+
 revoke all on function public.place_customer_order_v3(text,text,text,text,text,jsonb,uuid) from public;
 grant execute on function public.place_customer_order_v3(text,text,text,text,text,jsonb,uuid) to anon,authenticated;
 
