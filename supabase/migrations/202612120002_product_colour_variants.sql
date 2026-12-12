@@ -56,8 +56,15 @@ create policy "public read product colors" on public.product_colors
       and ((p.is_active=true and product_colors.is_active=true) or public.is_store_admin())
   ));
 drop policy if exists "admin manage product colors" on public.product_colors;
-create policy "admin manage product colors" on public.product_colors
-  for all using (public.is_store_admin()) with check (public.is_store_admin());
+drop policy if exists "admin insert product colors" on public.product_colors;
+drop policy if exists "admin update product colors" on public.product_colors;
+drop policy if exists "admin delete product colors" on public.product_colors;
+create policy "admin insert product colors" on public.product_colors
+  for insert to authenticated with check (public.is_store_admin());
+create policy "admin update product colors" on public.product_colors
+  for update to authenticated using (public.is_store_admin()) with check (public.is_store_admin());
+create policy "admin delete product colors" on public.product_colors
+  for delete to authenticated using (public.is_store_admin());
 
 drop policy if exists "public read product color images" on public.product_color_images;
 create policy "public read product color images" on public.product_color_images
@@ -66,8 +73,15 @@ create policy "public read product color images" on public.product_color_images
     where c.id=color_id and ((p.is_active=true and c.is_active=true) or public.is_store_admin())
   ));
 drop policy if exists "admin manage product color images" on public.product_color_images;
-create policy "admin manage product color images" on public.product_color_images
-  for all using (public.is_store_admin()) with check (public.is_store_admin());
+drop policy if exists "admin insert product color images" on public.product_color_images;
+drop policy if exists "admin update product color images" on public.product_color_images;
+drop policy if exists "admin delete product color images" on public.product_color_images;
+create policy "admin insert product color images" on public.product_color_images
+  for insert to authenticated with check (public.is_store_admin());
+create policy "admin update product color images" on public.product_color_images
+  for update to authenticated using (public.is_store_admin()) with check (public.is_store_admin());
+create policy "admin delete product color images" on public.product_color_images
+  for delete to authenticated using (public.is_store_admin());
 
 drop policy if exists "public read product variants" on public.product_variants;
 create policy "public read product variants" on public.product_variants
@@ -76,8 +90,15 @@ create policy "public read product variants" on public.product_variants
       and ((p.is_active=true and product_variants.is_active=true) or public.is_store_admin())
   ));
 drop policy if exists "admin manage product variants" on public.product_variants;
-create policy "admin manage product variants" on public.product_variants
-  for all using (public.is_store_admin()) with check (public.is_store_admin());
+drop policy if exists "admin insert product variants" on public.product_variants;
+drop policy if exists "admin update product variants" on public.product_variants;
+drop policy if exists "admin delete product variants" on public.product_variants;
+create policy "admin insert product variants" on public.product_variants
+  for insert to authenticated with check (public.is_store_admin());
+create policy "admin update product variants" on public.product_variants
+  for update to authenticated using (public.is_store_admin()) with check (public.is_store_admin());
+create policy "admin delete product variants" on public.product_variants
+  for delete to authenticated using (public.is_store_admin());
 
 -- v3 checkout records the exact colour, size, variant and gallery selected by the buyer.
 create or replace function public.place_customer_order_v3(
