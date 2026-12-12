@@ -276,6 +276,8 @@ $$;
 -- Disable the legacy checkout RPC so clients cannot bypass the new order token
 -- and stock-reservation flow. Existing orders are preserved.
 revoke all on function public.place_customer_order(text,text,text,text,text,jsonb) from public, anon, authenticated;
+-- The legacy phone-only tracker is superseded by token-protected My Orders.
+revoke all on function public.track_customer_order(text,text) from public, anon, authenticated;
 revoke all on function public.place_customer_order_v2(text,text,text,text,text,jsonb,uuid) from public;
 grant execute on function public.place_customer_order_v2(text,text,text,text,text,jsonb,uuid) to anon, authenticated;
 
