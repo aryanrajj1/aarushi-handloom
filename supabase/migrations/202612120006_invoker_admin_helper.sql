@@ -3,7 +3,7 @@ begin;
 grant select on public.admin_users to authenticated;
 drop policy if exists "users can check own admin membership" on public.admin_users;
 create policy "users can check own admin membership" on public.admin_users
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 create or replace function public.is_store_admin()
 returns boolean language sql stable security invoker set search_path = pg_catalog, public
 as $function$
