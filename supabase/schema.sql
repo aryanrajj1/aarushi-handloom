@@ -12,7 +12,7 @@ as $function$ select exists (select 1 from public.admin_users where user_id = au
 grant select on public.admin_users to authenticated;
 drop policy if exists "users can check own admin membership" on public.admin_users;
 create policy "users can check own admin membership" on public.admin_users
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 revoke all on function public.is_store_admin() from public, anon;
 grant execute on function public.is_store_admin() to authenticated;
 
