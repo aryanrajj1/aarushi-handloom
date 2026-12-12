@@ -142,6 +142,9 @@ begin
     if v_variant_id is not null then
       select * into v_variant from public.product_variants where id=v_variant_id for update;
       if not found or v_variant.stock<v_qty then raise exception 'Selected colour and size are out of stock'; end if;
+      if v_variant.product_id <> (v_item->>'product_id')::uuid then
+        raise exception 'Selected variant does not belong to this product';
+      end if;
       select * into v_product from public.products where id=v_variant.product_id and is_active=true;
       if not found then raise exception 'One of the selected products is unavailable'; end if;
       select c.color_name into v_color from public.product_colors c where c.id=v_variant.color_id;
