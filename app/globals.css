@@ -10,3 +10,7 @@
 .modal-info h2{font-size:28px;font-weight:500;margin:6px 0 10px}
 .modal-close{position:absolute;top:10px;right:10px;z-index:2;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center}
 @media(max-width:700px){.modal{grid-template-columns:1fr}.modal-img{min-height:260px;max-height:300px}}
+.modal-back .modal{width:min(900px,100%);max-height:94vh}
+.modal-back .modal-img{height:min(88vh,720px);min-height:0;max-height:none;overflow:hidden;background:#efece3}
+.modal-back .modal-img img{width:100%;height:100%;max-height:none;object-fit:contain;display:block}
+@media(max-width:700px){.modal-back .modal-img{height:min(55vh,420px)}}
