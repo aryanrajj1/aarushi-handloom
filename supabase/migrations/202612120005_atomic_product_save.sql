@@ -149,5 +149,4 @@ end;
 $$;
 revoke all on function public.save_product_with_inventory_v1(uuid,text,numeric,text,uuid,text,boolean,boolean,jsonb,text[],integer) from public,anon;
 grant execute on function public.save_product_with_inventory_v1(uuid,text,numeric,text,uuid,text,boolean,boolean,jsonb,text[],integer) to authenticated;
-revoke all on function public.save_product_colour_inventory_v1(uuid,jsonb) from public,anon,authenticated;
 commit;
