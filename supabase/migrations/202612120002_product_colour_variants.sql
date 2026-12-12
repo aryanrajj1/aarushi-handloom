@@ -112,6 +112,29 @@ begin
   if lower(coalesce(p_area,'')) not like '%munger%' then raise exception 'Delivery is available only within Munger'; end if;
   if p_items is null or jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then raise exception 'Your cart is empty'; end if;
 
+  -- Validate aggregate quantities per exact variant/product, including duplicate cart lines.
+  if exists (
+    select 1 from (
+      select (value->>'variant_id')::uuid as variant_id,
+             sum((value->>'quantity')::integer) as requested_qty
+      from jsonb_array_elements(p_items)
+      where nullif(value->>'variant_id','') is not null
+      group by (value->>'variant_id')::uuid
+    ) requested join public.product_variants v on v.id=requested.variant_id
+    where requested.requested_qty>v.stock
+  ) then raise exception 'Selected colour and size have insufficient stock'; end if;
+
+  if exists (
+    select 1 from (
+      select (value->>'product_id')::uuid as product_id,
+             sum((value->>'quantity')::integer) as requested_qty
+      from jsonb_array_elements(p_items)
+      where nullif(value->>'variant_id','') is null
+      group by (value->>'product_id')::uuid
+    ) requested left join public.products p on p.id=requested.product_id
+    where p.id is null or p.is_active=false or requested.requested_qty>p.stock
+  ) then raise exception 'One or more products are unavailable or have insufficient stock'; end if;
+
   for v_item in select value from jsonb_array_elements(p_items) loop
     v_qty := (v_item->>'quantity')::integer;
     if v_qty<1 or v_qty>20 then raise exception 'Invalid item quantity'; end if;
