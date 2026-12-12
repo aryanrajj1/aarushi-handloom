@@ -91,7 +91,7 @@ create or replace function public.place_customer_order_v3(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   v_subtotal numeric(10,2) := 0;
@@ -207,5 +207,7 @@ revoke all on function public.place_customer_order_v2(text,text,text,text,text,j
 
 revoke all on function public.place_customer_order_v3(text,text,text,text,text,jsonb,uuid) from public;
 grant execute on function public.place_customer_order_v3(text,text,text,text,text,jsonb,uuid) to anon,authenticated;
+
+alter function public.place_customer_order_v3(text,text,text,text,text,jsonb,uuid) set search_path = pg_catalog, public;
 
 commit;
