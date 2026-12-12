@@ -360,21 +360,12 @@ begin
   end if;
 
   if p_request_type = 'cancellation' then
-    if v_order.status in ('delivered','rejected','cancelled') then
-      raise exception 'This order can no longer be cancelled';
+    -- Cancellation is allowed only while the order is still pending (before admin acceptance).
+    if v_order.status <> 'pending' then
+      raise exception 'Orders can only be cancelled before the store accepts them';
     end if;
-    if exists (
-      select 1 from public.order_requests r
-      where r.order_id = p_order_id
-        and r.request_type = 'cancellation'
-        and r.status = 'pending'
-    ) then
-      raise exception 'A cancellation request is already pending';
-    end if;
-    if v_order.status = 'pending' then
-      update public.orders set status = 'cancelled' where id = p_order_id;
-      v_initial_status := 'approved';
-    end if;
+    update public.orders set status = 'cancelled' where id = p_order_id;
+    v_initial_status := 'approved';
   else
     if v_order.status <> 'delivered' or v_order.delivered_at is null then
       raise exception 'This request is available only after delivery';
@@ -418,5 +409,39 @@ $$;
 
 revoke all on function public.create_customer_order_request_v2(uuid,text,text,text,text[]) from public;
 grant execute on function public.create_customer_order_request_v2(uuid,text,text,text,text[]) to anon, authenticated;
+
+-- Private evidence bucket. A customer can upload/read only under the matching
+-- order-id/access-token folder; admins can read evidence for review.
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('order-evidence','order-evidence',false,5242880,array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public=false,file_size_limit=5242880,allowed_mime_types=array['image/jpeg','image/png','image/webp'];
+
+drop policy if exists "customer upload evidence for token order" on storage.objects;
+create policy "customer upload evidence for token order"
+  on storage.objects for insert to anon, authenticated
+  with check (
+    bucket_id='order-evidence'
+    and exists (
+      select 1 from public.orders o
+      where o.id::text=(storage.foldername(name))[1]
+        and o.customer_access_token=(storage.foldername(name))[2]
+    )
+  );
+
+drop policy if exists "customer and admin read order evidence" on storage.objects;
+create policy "customer and admin read order evidence"
+  on storage.objects for select to anon, authenticated
+  using (
+    bucket_id='order-evidence'
+    and (
+      public.is_store_admin()
+      or exists (
+        select 1 from public.orders o
+        where o.id::text=(storage.foldername(name))[1]
+          and o.customer_access_token=(storage.foldername(name))[2]
+      )
+    )
+  );
+
 
 commit;
