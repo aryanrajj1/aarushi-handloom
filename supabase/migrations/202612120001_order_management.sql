@@ -88,7 +88,7 @@ create policy "admin manage order requests"
 create or replace function public.set_order_updated_at()
 returns trigger
 language plpgsql
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 begin
   new.updated_at := now();
@@ -108,7 +108,7 @@ create or replace function public.record_order_status_change()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 begin
   if old.status is distinct from new.status then
@@ -128,7 +128,7 @@ revoke all on function public.record_order_status_change() from public, anon, au
 create or replace function public.set_order_request_updated_at()
 returns trigger
 language plpgsql
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 begin
   new.updated_at := now();
@@ -155,7 +155,7 @@ create or replace function public.place_customer_order_v2(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   v_subtotal numeric(10,2) := 0;
@@ -295,7 +295,7 @@ create or replace function public.get_customer_order_v2(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   v_order public.orders%rowtype;
@@ -345,7 +345,7 @@ create or replace function public.create_customer_order_request_v2(
 ) returns uuid
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   v_order public.orders%rowtype;
@@ -376,6 +376,17 @@ begin
     update public.orders set status = 'cancelled' where id = p_order_id;
     v_initial_status := 'approved';
   else
+    if coalesce(cardinality(p_evidence_urls),0) > 5 then
+      raise exception 'A maximum of 5 evidence photos is allowed';
+    end if;
+    if exists (
+      select 1 from unnest(coalesce(p_evidence_urls,'{}'::text[])) as evidence(path)
+      where left(evidence.path, length(p_order_id::text || '/' || p_access_token || '/'))
+        <> p_order_id::text || '/' || p_access_token || '/'
+         or length(evidence.path) <= length(p_order_id::text || '/' || p_access_token || '/')
+    ) then
+      raise exception 'Evidence must belong to this order access folder';
+    end if;
     if v_order.status <> 'delivered' or v_order.delivered_at is null then
       raise exception 'This request is available only after delivery';
     end if;
@@ -452,5 +463,18 @@ create policy "customer and admin read order evidence"
     )
   );
 
+
+-- Harden fixed search paths for SECURITY DEFINER and legacy RPC functions.
+alter function public.is_store_admin() set search_path = pg_catalog, public;
+alter function public.place_customer_order_v2(text,text,text,text,text,jsonb,uuid) set search_path = pg_catalog, public;
+alter function public.get_customer_order_v2(uuid,text) set search_path = pg_catalog, public;
+alter function public.create_customer_order_request_v2(uuid,text,text,text,text[]) set search_path = pg_catalog, public;
+do $harden$
+begin
+  if to_regprocedure('public.track_customer_order(text,text)') is not null then
+    execute 'alter function public.track_customer_order(text,text) set search_path = pg_catalog, public';
+  end if;
+end
+$harden$;
 
 commit;
