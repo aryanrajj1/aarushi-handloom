@@ -46,6 +46,15 @@ create table if not exists public.order_status_history (
   changed_by uuid references auth.users(id) on delete set null
 );
 
+-- Seed one current-status timeline entry for orders that existed before this feature.
+-- This preserves prior orders without inventing unavailable historical transitions.
+insert into public.order_status_history(order_id,status,changed_at)
+select o.id,o.status,coalesce(o.delivered_at,o.created_at)
+from public.orders o
+where not exists (
+  select 1 from public.order_status_history h where h.order_id=o.id
+);
+
 create index if not exists order_status_history_order_time_idx
   on public.order_status_history(order_id, changed_at, id);
 
