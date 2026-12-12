@@ -137,7 +137,7 @@ begin
 
   for v_item in select value from jsonb_array_elements(p_items) loop
     v_qty := (v_item->>'quantity')::integer;
-    if v_qty<1 or v_qty>20 then raise exception 'Invalid item quantity'; end if;
+    if v_qty is null or v_qty<1 or v_qty>20 then raise exception 'Invalid item quantity'; end if;
     v_variant_id := nullif(v_item->>'variant_id','')::uuid;
     if v_variant_id is not null then
       select * into v_variant from public.product_variants where id=v_variant_id for update;
