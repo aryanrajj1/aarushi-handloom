@@ -274,17 +274,8 @@ begin
 end;
 $$;
 
--- Disable the legacy checkout RPC so clients cannot bypass the new order token
--- and stock-reservation flow. Existing orders are preserved.
-revoke all on function public.place_customer_order(text,text,text,text,text,jsonb) from public, anon, authenticated;
--- The legacy phone-only tracker is superseded by token-protected My Orders.
-do $migration$
-begin
-  if to_regprocedure('public.track_customer_order(text,text)') is not null then
-    execute 'revoke all on function public.track_customer_order(text,text) from public, anon, authenticated';
-  end if;
-end
-$migration$;
+-- Keep the current storefront's checkout and order tracker working during rollout.
+-- Retire these legacy RPCs only after the new frontend is live (migration 010).
 revoke all on function public.place_customer_order_v2(text,text,text,text,text,jsonb,uuid) from public;
 grant execute on function public.place_customer_order_v2(text,text,text,text,text,jsonb,uuid) to anon, authenticated;
 
