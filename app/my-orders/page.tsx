@@ -69,7 +69,7 @@ export default function MyOrders(){
   <p className="muted" style={{fontSize:13}}>Your order history and live status updates.</p>
   {error&&<div className="notice">{error}</div>}
   {notice&&<div className="notice" style={{marginBottom:14}}>{notice}</div>}
-  {saved.length===0?<div className="panel"><h2 className="serif">No saved orders</h2><p className="muted">Orders placed using your signed-in mobile account will appear here on every device.</p><Link className="btn" href="/#collection">Shop men's wear</Link></div>:<>
+  {saved.length===0?<div className="panel"><h2 className="serif">No saved orders</h2><p className="muted">Orders placed using your signed-in email account will appear here on every device.</p><Link className="btn" href="/#collection">Shop men's wear</Link></div>:<>
    <div className="panel" style={{marginBottom:18,display:'grid',gap:10}}>
     <input className="field" placeholder="Search by Order ID" value={query} onChange={e=>setQuery(e.target.value)}/>
     <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{[['all','All'],['active','Active'],['delivered','Delivered'],['cancelled','Cancelled'],['exchange','Exchange Requests'],['refund','Refund Requests']].map(([v,l])=><button key={v} className={'chip '+(filter===v?'active':'')} onClick={()=>setFilter(v)}>{l}</button>)}</div>
