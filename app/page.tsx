@@ -17,6 +17,8 @@ export default function Home(){
  const [detail,setDetail]=useState<Product|null>(null),[galleryIndex,setGalleryIndex]=useState(0);const galleryTouchStart=useRef<number|null>(null);
  useEffect(()=>{try{const saved=localStorage.getItem('ah-cart');if(saved)setCart(JSON.parse(saved))}catch{};if(!supabase){setLoadError('Store connection is not configured.');setLoading(false);return}
  (async()=>{
+  const {data:{session}}=await supabase!.auth.getSession();
+  if(!session){window.location.replace('/login');return}
   // Load the core catalogue independently so a missing optional relation never hides every product.
   const {data:base,error:baseError}=await supabase!.from('products').select('*').eq('is_active',true).order('is_featured',{ascending:false}).order('created_at',{ascending:false});
   if(baseError){console.error('Product catalogue query failed:',baseError);setLoadError('Products could not be loaded. Please verify the live Supabase URL, publishable key and public read permissions.');setLoading(false);return}
