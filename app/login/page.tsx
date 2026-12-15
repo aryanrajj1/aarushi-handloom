@@ -34,7 +34,7 @@ export default function CustomerLogin(){
    <Link href="/" className="muted" style={{fontSize:13}}>← Aarushi Handloom</Link>
    <div className="eyebrow" style={{color:'var(--gold)',marginTop:22}}>CUSTOMER ACCOUNT</div>
    <h1 className="serif" style={{fontSize:34,margin:'8px 0'}}> {mode==='login'?'Welcome back':'Create your account'}</h1>
-   <p className="muted" style={{fontSize:13}}>Use your email address and password to access your account.</p>
+   <p className="muted" style={{fontSize:13}}>Sign in with your email address and password. Mobile-number login is not used.</p>
    <div style={{display:'flex',gap:8,margin:'20px 0'}}><button type="button" className={mode==='login'?'btn':'outline'} style={{padding:'10px 16px'}} onClick={()=>{setMode('login');setMessage('')}}>Login</button><button type="button" className={mode==='signup'?'btn':'outline'} style={{padding:'10px 16px'}} onClick={()=>{setMode('signup');setMessage('')}}>Create account</button></div>
    <form onSubmit={submit}>
     {mode==='signup'&&<div className="formrow"><label className="label">Full name</label><input className="field" value={name} onChange={e=>setName(e.target.value)} required autoComplete="name"/></div>}
