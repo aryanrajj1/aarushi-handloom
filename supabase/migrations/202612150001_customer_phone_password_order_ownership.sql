@@ -8,7 +8,7 @@ declare v_result jsonb; v_uid uuid;
 begin
  v_uid:=auth.uid();
  if v_uid is null then raise exception 'Please sign in before placing an order'; end if;
- if not exists(select 1 from auth.users u where u.id=v_uid and u.phone=p_phone) then raise exception 'Use the mobile number linked to your signed-in account'; end if;
+ if not exists(select 1 from auth.users u where u.id=v_uid and u.phone='+91'||p_phone) then raise exception 'Use the mobile number linked to your signed-in account'; end if;
  v_result:=public.place_customer_order_v3(p_customer_name,p_phone,p_address,p_area,p_notes,p_items,p_reorder_of);
  update public.orders set customer_user_id=v_uid where id=(v_result->>'id')::uuid;
  return v_result;
