@@ -15,18 +15,25 @@ export default function Home(){
  const [active,setActive]=useState('All'),[cart,setCart]=useState<CartItem[]>([]),[loading,setLoading]=useState(true),[menu,setMenu]=useState(false),[msg,setMsg]=useState(''),[loadError,setLoadError]=useState('');
  const [chosenSizes,setChosenSizes]=useState<Record<string,string>>({}),[chosenColors,setChosenColors]=useState<Record<string,string>>({});
  const [detail,setDetail]=useState<Product|null>(null),[galleryIndex,setGalleryIndex]=useState(0);const galleryTouchStart=useRef<number|null>(null);
- useEffect(()=>{try{const saved=localStorage.getItem('ah-cart');if(saved)setCart(JSON.parse(saved))}catch{};if(!supabase){setLoading(false);return}
- (async()=>{const [{data:p,error:pe},{data:c,error:ce}]=await Promise.all([
-  supabase!.from('products').select('*,categories(name),product_colors(id,color_name,product_color_images(image_url,sort_order),product_variants(id,size,stock))').eq('is_active',true).order('is_featured',{ascending:false}).order('created_at',{ascending:false}),
-  supabase!.from('categories').select('*').eq('is_active',true).order('name')]);
-  setCategories((c||[]) as Category[]);
-  if(pe){
-   console.error('Detailed product query failed:',pe);
-   const {data:basic,error:basicError}=await supabase!.from('products').select('*').eq('is_active',true).order('created_at',{ascending:false});
-   if(basicError){console.error('Basic product query failed:',basicError);setLoadError('Products could not be loaded. Please check the Preview Supabase connection and permissions.')}
-   else{setProducts((basic||[]) as Product[]);setLoadError('Some product details could not be loaded. Showing the basic catalogue while this is checked.')}
-  }else{setProducts((p||[]) as Product[]);if(ce)console.error('Category query failed:',ce)}
-  setLoading(false)})()},[]);
+ useEffect(()=>{try{const saved=localStorage.getItem('ah-cart');if(saved)setCart(JSON.parse(saved))}catch{};if(!supabase){setLoadError('Store connection is not configured.');setLoading(false);return}
+ (async()=>{
+  // Load the core catalogue independently so a missing optional relation never hides every product.
+  const {data:base,error:baseError}=await supabase!.from('products').select('*').eq('is_active',true).order('is_featured',{ascending:false}).order('created_at',{ascending:false});
+  if(baseError){console.error('Product catalogue query failed:',baseError);setLoadError('Products could not be loaded. Please verify the live Supabase URL, publishable key and public read permissions.');setLoading(false);return}
+  const [{data:cats,error:catError},{data:colors,error:colorError}]=await Promise.all([
+   supabase!.from('categories').select('id,name').eq('is_active',true).order('name'),
+   supabase!.from('product_colors').select('id,product_id,color_name,product_color_images(image_url,sort_order),product_variants(id,size,stock)')
+  ]);
+  const categoryMap=new Map((cats||[]).map((c:any)=>[c.id,c.name]));
+  const colorMap=new Map<string,ProductColor[]>();
+  (colors||[]).forEach((c:any)=>{const list=colorMap.get(c.product_id)||[];list.push(c as ProductColor);colorMap.set(c.product_id,list)});
+  const hydrated=(base||[]).map((p:any)=>({...p,categories:p.category_id?{name:categoryMap.get(p.category_id)||"MEN'S WEAR"}:null,product_colors:colorMap.get(p.id)||[]})) as Product[];
+  setProducts(hydrated);
+  setCategories((cats||[]) as Category[]);
+  if(catError)console.error('Category query failed:',catError);
+  if(colorError)console.error('Product colour query failed:',colorError);
+  setLoading(false)
+ })().catch(error=>{console.error('Catalogue load failed:',error);setLoadError('Could not load the collection. Please refresh and try again.');setLoading(false)})},[]);
  useEffect(()=>{localStorage.setItem('ah-cart',JSON.stringify(cart))},[cart]);
  useEffect(()=>{if(!detail)return;const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')setDetail(null)};document.body.style.overflow='hidden';window.addEventListener('keydown',onKey);return()=>{document.body.style.overflow='';window.removeEventListener('keydown',onKey)}},[detail]);
  const filtered=useMemo(()=>active==='All'?products:products.filter(p=>p.categories?.name===active),[products,active]);
