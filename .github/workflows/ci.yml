@@ -2,6 +2,7 @@ name: Aarushi Handloom CI
 on:
   push:
     branches:
+      - main
       - feature/aarushi-order-management
   pull_request:
     branches:
