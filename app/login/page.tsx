@@ -1,11 +1,11 @@
 'use client';
 import {useState} from 'react';
-import {useRouter, useSearchParams} from 'next/navigation';
+import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
 
 export default function CustomerLogin(){
- const router=useRouter();const params=useSearchParams();
+ const router=useRouter();
  const [mode,setMode]=useState<'login'|'signup'>('login');
  const [phone,setPhone]=useState('');const [password,setPassword]=useState('');const [name,setName]=useState('');
  const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');
@@ -25,7 +25,7 @@ export default function CustomerLogin(){
     const {error}=await supabase.auth.signInWithPassword({phone:'+91'+phone,password});
     if(error)throw error;
    }
-   router.replace(params.get('next')||'/');router.refresh();
+   const nextPath=new URLSearchParams(window.location.search).get('next')||'/';router.replace(nextPath);router.refresh();
   }catch(e:any){setMessage(e.message||'Could not complete sign in.')}
   finally{setBusy(false)}
  }
