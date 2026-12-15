@@ -20,7 +20,7 @@ export default function CustomerLogin(){
     if(!name.trim()){setMessage('Enter your full name.');setBusy(false);return}
     const {data,error}=await supabase.auth.signUp({email:email.trim().toLowerCase(),password,options:{data:{full_name:name.trim()}}});
     if(error)throw error;
-    if(!data.session){setMessage('Account created. Email confirmation is enabled in Supabase; the administrator must disable email confirmations for password-only signup.');setBusy(false);return}
+    if(!data.session){setMessage('Account created. Please check your email for the confirmation link, then sign in.');setBusy(false);return}
    }else{
     const {error}=await supabase.auth.signInWithPassword({email:email.trim().toLowerCase(),password});
     if(error)throw error;
