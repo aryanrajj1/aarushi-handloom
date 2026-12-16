@@ -2,6 +2,7 @@
 import {useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
+import {Eye,EyeOff} from 'lucide-react';
 import {supabase} from '../../lib/supabase';
 
 export default function CustomerLogin(){
@@ -39,7 +40,7 @@ export default function CustomerLogin(){
    <form onSubmit={submit}>
     {mode==='signup'&&<div className="formrow"><label className="label">Full name</label><input className="field" value={name} onChange={e=>setName(e.target.value)} required autoComplete="name"/></div>}
     <div className="formrow"><label className="label">Email address</label><input className="field" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" required/></div>
-    <div className="formrow"><label className="label">Password</label><div style={{position:'relative'}}><input className="field" style={{paddingRight:mode==='signup'?76:12}} type={mode==='signup'&&showPassword?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} minLength={8} autoComplete={mode==='login'?'current-password':'new-password'} required/>{mode==='signup'&&<button type="button" className="muted" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'} style={{position:'absolute',right:12,top:'50%',transform:'translateY(-50%)',background:'transparent',border:0,cursor:'pointer',fontSize:12,fontWeight:600}}>{showPassword?'HIDE':'SHOW'}</button>}</div></div>
+    <div className="formrow"><label className="label">Password</label><div style={{position:'relative'}}><input className="field" style={{paddingRight:mode==='signup'?76:12}} type={mode==='signup'&&showPassword?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} minLength={8} autoComplete={mode==='login'?'current-password':'new-password'} required/>{mode==='signup'&&<button type="button" className="muted" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'} style={{position:'absolute',right:12,top:'50%',transform:'translateY(-50%)',background:'transparent',border:0,cursor:'pointer',fontSize:12,fontWeight:600}}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/ >}</button>}</div></div>
     {message&&<div className="notice" role="alert" style={{margin:'12px 0'}}>{message}</div>}
     <button className="btn" style={{width:'100%',marginTop:10}} disabled={busy}>{busy?'PLEASE WAIT...':mode==='login'?'LOGIN':'CREATE ACCOUNT'}</button>
    </form>
