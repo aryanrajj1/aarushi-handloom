@@ -7,7 +7,7 @@ import {supabase} from '../../lib/supabase';
 
 export default function CustomerLogin(){
  const router=useRouter();
- const [mode,setMode]=useState<'login'|'signup'>('login');
+ const [mode,setMode]=useState<'login'|'signup'>('signup');
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [name,setName]=useState('');
  const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [showPassword,setShowPassword]=useState(false);const [needsConfirmation,setNeedsConfirmation]=useState(false);const [resending,setResending]=useState(false);
  async function submit(e:React.FormEvent){
@@ -26,7 +26,7 @@ export default function CustomerLogin(){
     const {error}=await supabase.auth.signInWithPassword({email:email.trim().toLowerCase(),password});
     if(error)throw error;
    }
-   const nextPath=new URLSearchParams(window.location.search).get('next')||'/';router.replace(nextPath);router.refresh();
+   const requestedPath=new URLSearchParams(window.location.search).get('next')||'/';const nextPath=requestedPath.startsWith('/')&&!requestedPath.startsWith('//')?requestedPath:'/';router.replace(nextPath);router.refresh();
   }catch(e:any){const code=String(e?.code||'').toLowerCase();const detail=String(e?.message||'');if(mode==='login'&&(code==='email_not_confirmed'||detail.toLowerCase().includes('email not confirmed'))){setNeedsConfirmation(true);setMessage(document.documentElement.lang.toLowerCase().startsWith('hi')?'आपका ईमेल अभी सत्यापित नहीं हुआ है। कृपया अपना ईमेल इनबॉक्स खोलें, Supabase की ओर से आया पुष्टि ईमेल खोलें और “Confirm email” पर क्लिक करें। पुष्टि के बाद Aarushi Handloom वेबसाइट खुल जाएगी।':'Your email is not confirmed yet. Please open your email inbox, open the confirmation email sent by Supabase, and click “Confirm email”. After confirmation, the Aarushi Handloom website will open.')}else{setMessage(detail||'Could not complete sign in.')}}
   finally{setBusy(false)}
  }
