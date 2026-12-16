@@ -1,5 +1,5 @@
 'use client';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {Eye,EyeOff} from 'lucide-react';
@@ -9,6 +9,7 @@ export default function CustomerLogin(){
  const router=useRouter();
  const [mode,setMode]=useState<'login'|'signup'>('signup');
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [name,setName]=useState('');
+ useEffect(()=>{let live=true;if(!supabase)return;supabase.auth.getSession().then(({data,error})=>{if(!live||error||!data.session)return;const requestedPath=new URLSearchParams(window.location.search).get('next')||'/';const nextPath=requestedPath.startsWith('/')&&!requestedPath.startsWith('//')?requestedPath:'/';router.replace(nextPath);router.refresh()});return()=>{live=false}},[router]);
  const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [showPassword,setShowPassword]=useState(false);const [needsConfirmation,setNeedsConfirmation]=useState(false);const [resending,setResending]=useState(false);
  async function submit(e:React.FormEvent){
   e.preventDefault();setMessage('');setNeedsConfirmation(false);
