@@ -15,34 +15,61 @@ export default function ResetPassword() {
   const [message, setMessage] = useState('');
 
   useEffect(() => {
-    if (!client) return;
+    if (!client) {
+      setMessage('Store connection is unavailable. Please try again later.');
+      return;
+    }
 
-    let valid = false;
+    let active = true;
+    let recoveryEventSeen = false;
 
-    const check = async () => {
-      const { data: { session } } = await client.auth.getSession();
-      valid = !!session;
-      setReady(valid);
-      if (!valid) {
+    // Subscribe before checking the session so a PASSWORD_RECOVERY event
+    // cannot be missed while Supabase processes the callback URL.
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+
+      if (event === 'PASSWORD_RECOVERY' && session) {
+        recoveryEventSeen = true;
+        setReady(true);
+        setMessage('');
+      }
+    });
+
+    const checkRecoverySession = async () => {
+      const { data: { session }, error } = await client.auth.getSession();
+      if (!active || recoveryEventSeen) return;
+
+      if (error) {
+        setMessage('This password reset link is invalid or expired. Request a new link from the login page.');
+        return;
+      }
+
+      const url = new URL(window.location.href);
+      const isRecoveryCallback =
+        url.searchParams.has('code') ||
+        url.searchParams.get('type') === 'recovery' ||
+        new URLSearchParams(url.hash.replace(/^#/, '')).get('type') === 'recovery';
+
+      if (session && isRecoveryCallback) {
+        setReady(true);
+        setMessage('');
+      } else {
+        setReady(false);
         setMessage('This password reset link is invalid or expired. Request a new link from the login page.');
       }
     };
 
-    void check();
+    void checkRecoverySession();
 
-    const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY' && session) {
-        valid = true;
-        setReady(true);
-      }
-    });
-
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, [client]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!client) return;
+    if (!client || !ready || busy) return;
 
     if (password.length < 8) {
       setMessage('Password must be at least 8 characters.');
@@ -55,16 +82,18 @@ export default function ResetPassword() {
     }
 
     setBusy(true);
-    const { error } = await client.auth.updateUser({ password });
-    setBusy(false);
+    setMessage('');
 
+    const { error } = await client.auth.updateUser({ password });
     if (error) {
-      setMessage(error.message);
+      setBusy(false);
+      setMessage(error.message || 'Could not update your password. Please request a new reset link.');
       return;
     }
 
-    setMessage('Password updated successfully. Please log in with your new password.');
     await client.auth.signOut();
+    setBusy(false);
+    setMessage('Password updated successfully. Redirecting you to login...');
     window.setTimeout(() => router.replace('/login'), 1200);
   }
 
@@ -78,18 +107,18 @@ export default function ResetPassword() {
           <form onSubmit={submit}>
             <div className="formrow">
               <label className="label">New Password</label>
-              <input className="field" type="password" value={password} onChange={e => setPassword(e.target.value)} minLength={8} required />
+              <input className="field" type="password" value={password} onChange={e => setPassword(e.target.value)} minLength={8} autoComplete="new-password" required />
             </div>
             <div className="formrow">
               <label className="label">Confirm Password</label>
-              <input className="field" type="password" value={confirm} onChange={e => setConfirm(e.target.value)} minLength={8} required />
+              <input className="field" type="password" value={confirm} onChange={e => setConfirm(e.target.value)} minLength={8} autoComplete="new-password" required />
             </div>
+            {message && <div className="notice" role="status" style={{ marginTop: 14 }}>{message}</div>}
             <button className="btn" disabled={busy}>{busy ? 'UPDATING...' : 'RESET PASSWORD'}</button>
           </form>
         ) : (
-          <p className="muted">{message || 'Checking your reset link...'}</p>
+          <p className="muted" role="status">{message || 'Checking your reset link...'}</p>
         )}
-        {message && <div className="notice" style={{ marginTop: 14 }}>{message}</div>}
       </div>
     </main>
   );
