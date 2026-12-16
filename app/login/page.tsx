@@ -19,7 +19,7 @@ export default function CustomerLogin(){
   try{
    if(mode==='signup'){
     if(!name.trim()){setMessage('Enter your full name.');setBusy(false);return}
-    const {data,error}=await supabase.auth.signUp({email:email.trim().toLowerCase(),password,options:{data:{full_name:name.trim()},emailRedirectTo:`${window.location.origin}/auth/callback`}});
+    const {data,error}=await supabase.auth.signUp({email:email.trim().toLowerCase(),password,options:{data:{full_name:name.trim()},emailRedirectTo:window.location.origin}});
     if(error)throw error;
     if(!data.session){setMessage('Account created! Open the confirmation email sent by Supabase and click “Confirm email”. You will return to the Aarushi Handloom website automatically.');setBusy(false);return}
    }else{
