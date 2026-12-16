@@ -8,7 +8,7 @@ export default function CustomerLogin(){
  const router=useRouter();
  const [mode,setMode]=useState<'login'|'signup'>('login');
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [name,setName]=useState('');
- const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');
+ const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [showPassword,setShowPassword]=useState(false);
  async function submit(e:React.FormEvent){
   e.preventDefault();setMessage('');
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())){setMessage('Enter a valid email address.');return}
@@ -18,9 +18,9 @@ export default function CustomerLogin(){
   try{
    if(mode==='signup'){
     if(!name.trim()){setMessage('Enter your full name.');setBusy(false);return}
-    const {data,error}=await supabase.auth.signUp({email:email.trim().toLowerCase(),password,options:{data:{full_name:name.trim()}}});
+    const {data,error}=await supabase.auth.signUp({email:email.trim().toLowerCase(),password,options:{data:{full_name:name.trim()},emailRedirectTo:`${window.location.origin}/auth/callback`}});
     if(error)throw error;
-    if(!data.session){setMessage('Account created. Please check your email for the confirmation link, then sign in.');setBusy(false);return}
+    if(!data.session){setMessage('Account created! Open the confirmation email sent by Supabase and click “Confirm email”. You will return to the Aarushi Handloom website automatically.');setBusy(false);return}
    }else{
     const {error}=await supabase.auth.signInWithPassword({email:email.trim().toLowerCase(),password});
     if(error)throw error;
@@ -39,7 +39,7 @@ export default function CustomerLogin(){
    <form onSubmit={submit}>
     {mode==='signup'&&<div className="formrow"><label className="label">Full name</label><input className="field" value={name} onChange={e=>setName(e.target.value)} required autoComplete="name"/></div>}
     <div className="formrow"><label className="label">Email address</label><input className="field" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" required/></div>
-    <div className="formrow"><label className="label">Password</label><input className="field" type="password" value={password} onChange={e=>setPassword(e.target.value)} minLength={8} autoComplete={mode==='login'?'current-password':'new-password'} required/></div>
+    <div className="formrow"><label className="label">Password</label><div style={{position:'relative'}}><input className="field" style={{paddingRight:mode==='signup'?76:12}} type={mode==='signup'&&showPassword?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} minLength={8} autoComplete={mode==='login'?'current-password':'new-password'} required/>{mode==='signup'&&<button type="button" className="muted" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'} style={{position:'absolute',right:12,top:'50%',transform:'translateY(-50%)',background:'transparent',border:0,cursor:'pointer',fontSize:12,fontWeight:600}}>{showPassword?'HIDE':'SHOW'}</button>}</div></div>
     {message&&<div className="notice" role="alert" style={{margin:'12px 0'}}>{message}</div>}
     <button className="btn" style={{width:'100%',marginTop:10}} disabled={busy}>{busy?'PLEASE WAIT...':mode==='login'?'LOGIN':'CREATE ACCOUNT'}</button>
    </form>
