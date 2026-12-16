@@ -11,13 +11,15 @@ type Product={id:string;name:string;description:string|null;price:number;image_u
 type CartItem={product:Product;size:string;qty:number;color?:string;variant_id?:string;images?:string[]};
 
 export default function Home(){
+ const [authChecked,setAuthChecked]=useState(false);
  const [products,setProducts]=useState<Product[]>([]),[categories,setCategories]=useState<Category[]>([]);
  const [active,setActive]=useState('All'),[cart,setCart]=useState<CartItem[]>([]),[loading,setLoading]=useState(true),[menu,setMenu]=useState(false),[msg,setMsg]=useState(''),[loadError,setLoadError]=useState('');
  const [chosenSizes,setChosenSizes]=useState<Record<string,string>>({}),[chosenColors,setChosenColors]=useState<Record<string,string>>({});
  const [detail,setDetail]=useState<Product|null>(null),[galleryIndex,setGalleryIndex]=useState(0);const galleryTouchStart=useRef<number|null>(null);
- useEffect(()=>{try{const saved=localStorage.getItem('ah-cart');if(saved)setCart(JSON.parse(saved))}catch{};if(!supabase){setLoadError('Store connection is not configured.');setLoading(false);return}
+ useEffect(()=>{let live=true;if(!supabase){window.location.replace('/login?mode=signup&next=%2F');return}supabase.auth.getSession().then(({data,error})=>{if(!live)return;if(error||!data.session){window.location.replace('/login?mode=signup&next=%2F');return}setAuthChecked(true)}).catch(()=>{if(live)window.location.replace('/login?mode=signup&next=%2F')});return()=>{live=false}},[]);
+ useEffect(()=>{if(!authChecked)return;try{const saved=localStorage.getItem('ah-cart');if(saved)setCart(JSON.parse(saved))}catch{};if(!supabase){setLoadError('Store connection is not configured.');setLoading(false);return}
  (async()=>{
-  // Public catalogue browsing is allowed; checkout still requires a signed-in customer.
+  // The catalogue loads only after a customer session has been verified.
   // Load the core catalogue independently so a missing optional relation never hides every product.
   const {data:base,error:baseError}=await supabase!.from('products').select('*').eq('is_active',true).order('is_featured',{ascending:false}).order('created_at',{ascending:false});
   if(baseError){console.error('Product catalogue query failed:',baseError);setLoadError('Products could not be loaded. Please verify the live Supabase URL, publishable key and public read permissions.');setLoading(false);return}
@@ -34,7 +36,7 @@ export default function Home(){
   if(catError)console.error('Category query failed:',catError);
   if(colorError)console.error('Product colour query failed:',colorError);
   setLoading(false)
- })().catch(error=>{console.error('Catalogue load failed:',error);setLoadError('Could not load the collection. Please refresh and try again.');setLoading(false)})},[]);
+ })().catch(error=>{console.error('Catalogue load failed:',error);setLoadError('Could not load the collection. Please refresh and try again.');setLoading(false)})},[authChecked]);
  useEffect(()=>{localStorage.setItem('ah-cart',JSON.stringify(cart))},[cart]);
  useEffect(()=>{if(!detail)return;const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')setDetail(null)};document.body.style.overflow='hidden';window.addEventListener('keydown',onKey);return()=>{document.body.style.overflow='';window.removeEventListener('keydown',onKey)}},[detail]);
  const filtered=useMemo(()=>active==='All'?products:products.filter(p=>p.categories?.name===active),[products,active]);
@@ -51,6 +53,7 @@ export default function Home(){
   setMsg(`${p.name} · ${color?.color_name||'Default'} · ${size} added to bag`);window.setTimeout(()=>setMsg(''),2200)
  }
  const swatch=(on:boolean):React.CSSProperties=>({width:46,height:56,padding:0,overflow:'hidden',borderRadius:4,background:'white',cursor:'pointer',border:on?'2px solid var(--green)':'1px solid var(--line)'});
+ if(!authChecked)return <main className="wrap" style={{padding:'70px 0',textAlign:'center'}}><p className="muted">Checking your account...</p></main>;
  return <>
  <div className="topbar">AARUSHI HANDLOOM · MEN'S FASHION · MUNGER, BIHAR</div>
  <header className="header"><div className="wrap headinner"><a className="brand" href="#home">AARUSHI HANDLOOM<small>THE MEN'S EDIT</small></a><nav className="nav"><a href="#home">Home</a><a href="#collection">Collection</a><a href="#about">About</a><a href="#contact">Contact</a><a href="/my-orders">My Orders</a><a href="/track">Track order</a><button className="outline" style={{padding:"7px 10px",fontSize:12}} onClick={async()=>{await supabase?.auth.signOut();window.location.href="/login"}}>Sign out</button></nav><div style={{display:'flex',gap:8,alignItems:'center'}}><a className="cartbtn" href="/checkout"><ShoppingBag size={16} style={{verticalAlign:'middle',marginRight:6}}/>Bag ({count})</a><button className="cartbtn" onClick={()=>setMenu(!menu)} aria-label="Menu"><Menu size={17}/></button></div></div>{menu&&<div className="wrap" style={{paddingBottom:15,display:'grid',gap:12}}><a href="#collection" onClick={()=>setMenu(false)}>Shop collection</a><a href="#contact" onClick={()=>setMenu(false)}>Contact</a><a href="/my-orders">My Orders</a><a href="/track">Track my order</a><button className="outline" style={{padding:"9px 12px"}} onClick={async()=>{await supabase?.auth.signOut();window.location.href="/login"}}>Sign out</button><a href="/admin">Admin login</a></div>}</header>
