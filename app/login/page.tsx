@@ -1,5 +1,5 @@
 'use client';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {supabase} from '../../lib/supabase';
@@ -9,6 +9,7 @@ export default function CustomerLogin(){
  const [mode,setMode]=useState<'login'|'signup'>('login');
  const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [name,setName]=useState('');
  const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');
+ useEffect(()=>{let active=true;if(!supabase)return;supabase.auth.getSession().then(({data,error})=>{if(!active||error||!data.session)return;const requested=new URLSearchParams(window.location.search).get('next')||'/';const nextPath=requested.startsWith('/')&&!requested.startsWith('//')?requested:'/';router.replace(nextPath);router.refresh()});return()=>{active=false}},[router]);
  async function submit(e:React.FormEvent){
   e.preventDefault();setMessage('');
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())){setMessage('Enter a valid email address.');return}
