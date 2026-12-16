@@ -219,8 +219,8 @@ create policy "customers manage own addresses" on public.customer_addresses
  with check (user_id = (select auth.uid()));
 
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
-values ('customer-avatars','customer-avatars',true,3145728,array['image/jpeg','image/png','image/webp'])
-on conflict (id) do update set public=true,file_size_limit=3145728,allowed_mime_types=array['image/jpeg','image/png','image/webp'];
+values ('customer-avatars','customer-avatars',true,null,array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public=true,file_size_limit=null,allowed_mime_types=array['image/jpeg','image/png','image/webp'];
 drop policy if exists "customers upload own avatar" on storage.objects;
 create policy "customers upload own avatar" on storage.objects for insert to authenticated
  with check (bucket_id='customer-avatars' and (storage.foldername(name))[1]=(select auth.uid())::text);
