@@ -27,7 +27,7 @@ export default function CustomerLogin(){
     if(error)throw error;
    }
    const nextPath=new URLSearchParams(window.location.search).get('next')||'/';router.replace(nextPath);router.refresh();
-  }catch(e:any){const code=String(e?.code||'').toLowerCase();const detail=String(e?.message||'');if(mode==='login'&&(code==='email_not_confirmed'||detail.toLowerCase().includes('email not confirmed'))){setNeedsConfirmation(true);setMessage(document.documentElement.lang.toLowerCase().startsWith('hi')?'आपका ईमेल अभी सत्यापित नहीं हुआ है। नीचे दिए गए बटन से पुष्टि ईमेल दोबारा भेजें।':'Your email is not confirmed yet. Use the button below to resend the confirmation email.')}else{setMessage(detail||'Could not complete sign in.')}}
+  }catch(e:any){const code=String(e?.code||'').toLowerCase();const detail=String(e?.message||'');if(mode==='login'&&(code==='email_not_confirmed'||detail.toLowerCase().includes('email not confirmed'))){setNeedsConfirmation(true);setMessage(document.documentElement.lang.toLowerCase().startsWith('hi')?'आपका ईमेल अभी सत्यापित नहीं हुआ है। कृपया अपना ईमेल इनबॉक्स खोलें, Supabase की ओर से आया पुष्टि ईमेल खोलें और “Confirm email” पर क्लिक करें। पुष्टि के बाद Aarushi Handloom वेबसाइट खुल जाएगी।':'Your email is not confirmed yet. Please open your email inbox, open the confirmation email sent by Supabase, and click “Confirm email”. After confirmation, the Aarushi Handloom website will open.')}else{setMessage(detail||'Could not complete sign in.')}}
   finally{setBusy(false)}
  }
  async function resendConfirmation(){
