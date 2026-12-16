@@ -25,7 +25,7 @@ export default function MyOrders(){
  useEffect(()=>{let live=true;(async()=>{
   if(!supabase){setError('Store database is not configured.');setLoading(false);return}
   const {data:{session}}=await supabase.auth.getSession();
-  if(!session){window.location.replace('/login?next=/my-orders');return}
+  if(!session){window.location.replace('/login?mode=signup&next=/my-orders');return}
   const {data,error}=await supabase.rpc('get_my_customer_orders_v1');
   if(error)throw error;
   if(live)setSaved(Array.isArray(data)?data as SavedOrder[]:[]);
