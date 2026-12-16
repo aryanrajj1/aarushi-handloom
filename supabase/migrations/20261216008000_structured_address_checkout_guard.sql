@@ -55,6 +55,21 @@ begin
    return jsonb_build_object('id',v_existing.id,'access_token',v_existing.customer_access_token);
  end if;
 
+ -- Do not let a caller bypass per-size inventory by omitting variant_id
+ -- for a product that has active colour/size variants.
+ if exists (
+   select 1
+   from jsonb_array_elements(p_items) item
+   join public.products p on p.id=(item->>'product_id')::uuid
+   where nullif(item->>'variant_id','') is null
+     and exists (
+       select 1 from public.product_variants v
+       where v.product_id=p.id and v.is_active=true
+     )
+ ) then
+   raise exception 'Please select an available colour and size for each product';
+ end if;
+
  -- Lock requested colour/size rows and legacy product rows in stable order.
  perform v.id
  from public.product_variants v
