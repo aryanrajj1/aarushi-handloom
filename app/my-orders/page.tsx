@@ -19,7 +19,7 @@ export default function MyOrders(){
  const [requestOrder,setRequestOrder]=useState<SavedOrder|null>(null);
  const [requestType,setRequestType]=useState('exchange');
  const [reason,setReason]=useState('');
- const [files,setFiles]=useState<File[]>([]);
+ const [files,setFiles]=useState<File[]>([]);const [requestItems,setRequestItems]=useState<any[]>([]);const [selectedRequestItems,setSelectedRequestItems]=useState<number[]>([]);const [itemFiles,setItemFiles]=useState<Record<number,File[]>>({});
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState('');
  useEffect(()=>{let live=true;(async()=>{
@@ -37,27 +37,37 @@ export default function MyOrders(){
   return()=>{live=false;window.clearInterval(timer);window.removeEventListener('focus',onFocus);document.removeEventListener('visibilitychange',onFocus)};
  },[saved]);
  const visible=orders.filter(x=>{const o=x.order;const q=query.trim().toLowerCase();const matches=!q||o.id.toLowerCase().includes(q)||String(o.customer_name||'').toLowerCase().includes(q);const req=x.requests||[];const group=filter==='all'||(filter==='active'&&!['delivered','cancelled','rejected'].includes(o.status))||(filter==='delivered'&&o.status==='delivered')||(filter==='cancelled'&&(o.status==='cancelled'||o.status==='rejected'))||(filter==='exchange'&&req.some((r:any)=>r.request_type==='exchange'))||(filter==='refund'&&req.some((r:any)=>['refund','damage_report'].includes(r.request_type)));return matches&&group}).sort((a,b)=>new Date(b.order.created_at).getTime()-new Date(a.order.created_at).getTime());
- function startRequest(s:SavedOrder,type:string){setRequestOrder(s);setRequestType(type);setReason('');setFiles([]);setNotice('')}
+ function startRequest(s:SavedOrder,type:string,items:any[]=[]){setRequestOrder(s);setRequestType(type);setRequestItems(items);setSelectedRequestItems([]);setItemFiles({});setReason('');setFiles([]);setNotice('')}
  async function submitRequest(){
   if(!supabase||!requestOrder)return;
   if(reason.trim().length<3){setNotice('Please enter a reason (at least 3 characters).');return}
-  if(requestType!=='cancellation'&&!files.length){setNotice('Please attach clear product photos as evidence.');return}
-  if(files.length>5){setNotice('You can attach up to 5 photos.');return}
-  if(files.some(f=>f.size>5*1024*1024)){setNotice('Each photo must be 5 MB or smaller.');return}
+  if(requestType!=='cancellation'&&selectedRequestItems.length===0){setNotice('Select at least one product for this request.');return}
+  if(requestType!=='cancellation'&&selectedRequestItems.some(index=>!(itemFiles[index]||[]).length)){setNotice('Attach at least one photo for every selected product.');return}
+  if(requestType!=='cancellation'&&selectedRequestItems.some(index=>(itemFiles[index]||[]).length>5)){setNotice('You can attach up to 5 photos per product.');return}
+  if(requestType!=='cancellation'&&selectedRequestItems.some(index=>(itemFiles[index]||[]).some(f=>f.size>5*1024*1024))){setNotice('Each photo must be 5 MB or smaller.');return}
   setBusy(true);setNotice('');
   try{
-   const evidence:string[]=[];
-   for(const f of files){
-    const ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
-    const path=requestOrder.id+'/'+requestOrder.token+'/'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+ext;
-    const {error:upError}=await supabase.storage.from('order-evidence').upload(path,f,{upsert:false,contentType:f.type});
-    if(upError)throw upError;
-    evidence.push(path);
+   if(requestType==='cancellation'){
+    const {error:rpcError}=await supabase.rpc('create_customer_order_request_v2',{p_order_id:requestOrder.id,p_access_token:requestOrder.token,p_request_type:requestType,p_reason:reason.trim(),p_evidence_urls:[]});
+    if(rpcError)throw rpcError;
+   }else{
+    const submittedItems:any[]=[];
+    for(const itemIndex of selectedRequestItems){
+     const evidence:string[]=[];
+     for(const f of itemFiles[itemIndex]||[]){
+      const ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
+      const path=requestOrder.id+'/'+requestOrder.token+'/'+Date.now()+'-'+itemIndex+'-'+Math.random().toString(36).slice(2)+'.'+ext;
+      const {error:upError}=await supabase.storage.from('order-evidence').upload(path,f,{upsert:false,contentType:f.type});
+      if(upError)throw upError;
+      evidence.push(path);
+     }
+     submittedItems.push({item_index:itemIndex,evidence_urls:evidence});
+    }
+    const {error:rpcError}=await supabase.rpc('create_customer_order_request_items_v1',{p_order_id:requestOrder.id,p_access_token:requestOrder.token,p_request_type:requestType,p_reason:reason.trim(),p_items:submittedItems});
+    if(rpcError)throw rpcError;
    }
-   const {error:rpcError}=await supabase.rpc('create_customer_order_request_v2',{p_order_id:requestOrder.id,p_access_token:requestOrder.token,p_request_type:requestType,p_reason:reason.trim(),p_evidence_urls:evidence});
-   if(rpcError)throw rpcError;
    setNotice('Request submitted successfully.');
-   setRequestOrder(null);setReason('');setFiles([]);
+   setRequestOrder(null);setReason('');setFiles([]);setRequestItems([]);setSelectedRequestItems([]);setItemFiles({});
    const refreshed=await Promise.all(saved.map(async s=>{const {data,error}=await supabase!.rpc('get_customer_order_v2',{p_order_id:s.id,p_access_token:s.token});if(error)throw error;return data as OrderData|null}));
    setOrders(refreshed.filter(Boolean) as OrderData[]);
   }catch(e:any){setNotice(e.message||'Could not submit your request. Please try again.')}
@@ -85,10 +95,10 @@ export default function MyOrders(){
     {o.status==='delivered'&&o.delivered_at&&<p className="muted" style={{fontSize:12,marginTop:12}}>5-day return/exchange window ends: {fmt(new Date(deliveredAt+5*86400000).toISOString())}. Product must be unused and in original condition with tags. Items damaged after delivery are not eligible.</p>}
     <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:18}}>
      {String(o.status||'').toLowerCase()==='pending'&&s&&<button className="outline" style={{padding:'10px 14px',borderColor:'var(--gold)',fontWeight:600}} onClick={()=>startRequest(s,'cancellation')}>Cancel order</button>}
-     {o.status==='delivered'&&withinWindow&&s&&<><button className="outline" style={{padding:'10px 14px'}} onClick={()=>startRequest(s,'exchange')}>Request exchange</button><button className="outline" style={{padding:'10px 14px'}} onClick={()=>startRequest(s,'damage_report')}>Report damage / refund</button></>}
+     {o.status==='delivered'&&withinWindow&&s&&<><button className="outline" style={{padding:'10px 14px'}} onClick={()=>startRequest(s,'exchange',o.items||[])}>Request exchange</button><button className="outline" style={{padding:'10px 14px'}} onClick={()=>startRequest(s,'damage_report',o.items||[])}>Report damage / refund</button></>}
      <button className="outline" style={{padding:'10px 14px'}} onClick={()=>{const next=JSON.parse(localStorage.getItem('ah-cart')||'[]');for(const i of o.items||[]){const p={id:i.product_id,name:i.name,price:i.price,stock:99};next.push({product:p,size:i.size,qty:i.quantity,color:i.color||undefined,variant_id:i.variant_id||undefined,images:Array.isArray(i.images)?i.images:undefined})}localStorage.setItem('ah-cart',JSON.stringify(next));window.location.href='/checkout'}}>Reorder</button>
     </div>
-    {requestOrder?.id===o.id&&<div className="panel" style={{marginTop:16,border:'1px solid var(--line)'}}><h3 className="serif">{requestLabel(requestType)} request</h3>{requestType!=='cancellation'&&<p className="muted" style={{fontSize:12}}>Attach up to 5 clear photos. The store will inspect the item and evidence before deciding.</p>}<div className="formrow"><label className="label">Reason *</label><textarea className="field" rows={3} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Describe your request"/></div>{requestType!=='cancellation'&&<div className="formrow"><label className="label">Product photos *</label><input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e=>setFiles(Array.from(e.target.files||[]).slice(0,5))}/><span className="muted" style={{fontSize:11}}>{files.length}/5 photos selected · max 5 MB each</span></div>}<div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="btn" disabled={busy} onClick={submitRequest}>{busy?'Submitting...':'Submit request'}</button><button className="outline" style={{padding:'10px 14px'}} onClick={()=>setRequestOrder(null)}>Close</button></div>{notice&&<p className="muted" style={{fontSize:12,marginTop:8}}>{notice}</p>}</div>}
+    {requestOrder?.id===o.id&&<div className="panel" style={{marginTop:16,border:'1px solid var(--line)'}}><h3 className="serif">{requestLabel(requestType)} request</h3>{requestType!=='cancellation'&&<><p className="muted" style={{fontSize:12}}>Select at least one product. Each selected product needs its own evidence photos (up to 5 photos per product).</p><div style={{display:'grid',gap:12,margin:'12px 0'}}>{requestItems.map((item:any,index:number)=><div key={index} style={{border:'1px solid var(--line)',borderRadius:6,padding:12}}><label style={{display:'flex',gap:9,alignItems:'flex-start',fontSize:13}}><input type="checkbox" checked={selectedRequestItems.includes(index)} onChange={e=>setSelectedRequestItems(old=>e.target.checked?[...old,index]:old.filter(x=>x!==index))}/><span><b>{item.name}</b><br/>{item.color||'Default'} · Size {item.size} · Qty {item.quantity} · ₹{Number(item.price||0).toLocaleString('en-IN')}</span></label>{selectedRequestItems.includes(index)&&<div className="formrow" style={{marginTop:10}}><label className="label">Photos for {item.name} *</label><input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e=>setItemFiles(old=>({...old,[index]:Array.from(e.target.files||[]).slice(0,5)}))}/><span className="muted" style={{fontSize:11}}>{(itemFiles[index]||[]).length}/5 photos · max 5 MB each</span></div>}</div>)}</div></>}<div className="formrow"><label className="label">Reason *</label><textarea className="field" rows={3} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Describe your request"/></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="btn" disabled={busy} onClick={submitRequest}>{busy?'Submitting...':'Submit request'}</button><button className="outline" style={{padding:'10px 14px'}} onClick={()=>setRequestOrder(null)}>Close</button></div>{notice&&<p className="muted" style={{fontSize:12,marginTop:8}}>{notice}</p>}</div>}
    </article>})}
   </>}
  </main>
