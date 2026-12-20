@@ -78,7 +78,7 @@ begin
   if char_length(trim(coalesce(p_reason,''))) < 3 then raise exception 'Please provide a reason for your request'; end if;
   if v_order.status <> 'delivered' or v_order.delivered_at is null then raise exception 'This request is available only after delivery'; end if;
   if now() > v_order.delivered_at + interval '5 days' then raise exception 'The 5-day request period has ended'; end if;
-  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) < 1 then raise exception 'Select at least one product'; end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) < 1 then raise exception 'Select at least one product'; end if;
   if jsonb_array_length(p_items) > jsonb_array_length(v_order.items) then raise exception 'Invalid product selection'; end if;
 
   v_prefix := p_order_id::text || '/' || p_access_token || '/';
@@ -86,7 +86,7 @@ begin
   for v_entry in select value from jsonb_array_elements(p_items) loop
     v_index := (v_entry->>'item_index')::integer;
     if v_index < 0 or v_index >= jsonb_array_length(v_order.items) then raise exception 'Selected product was not found in this order'; end if;
-    if exists (select 1 from jsonb_array_elements(p_items) x where (x->>'item_index')::integer = v_index group by x->>'item_index' having count(*) > 1) then
+    if (select count(*) from jsonb_array_elements(p_items) as item(value) where (value->>'item_index')::integer = v_index) > 1 then
       raise exception 'A product can only be selected once per request';
     end if;
 
