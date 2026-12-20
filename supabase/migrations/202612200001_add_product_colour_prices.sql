@@ -8,7 +8,8 @@ declare d text;
 begin
  select pg_get_functiondef('public.save_product_with_inventory_v1(uuid,text,numeric,text,uuid,text,boolean,boolean,jsonb,text[],integer)'::regprocedure) into d;
  d:=replace(d,'set color_name=v_name,is_active=true','set color_name=v_name,price=coalesce((v_colour->>''price'')::numeric,p_price),is_active=true');
- d:=replace(d,'insert into public.product_colors(product_id,color_name,is_active) values(v_product_id,v_name,true)','insert into public.product_colors(product_id,color_name,price,is_active) values(v_product_id,v_name,coalesce((v_colour->>''price'')::numeric,p_price),true)');
+ d:=replace(d,'insert into public.product_colors(product_id,color_name,is_active)','insert into public.product_colors(product_id,color_name,price,is_active)');
+ d:=replace(d,'values(v_product_id,v_name,true)','values(v_product_id,v_name,coalesce((v_colour->>''price'')::numeric,p_price),true)');
  d:=replace(d,'on conflict(product_id,color_name) do update set is_active=true','on conflict(product_id,color_name) do update set price=excluded.price,is_active=true');
  execute d;
 end $$;
