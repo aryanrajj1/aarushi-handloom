@@ -46,7 +46,7 @@ export default function Home(){
  const sizeFor=(p:Product)=>chosenSizes[p.id]||(variantsFor(p)[0]?.size||p.sizes?.[0]||'Free Size');
  const variantFor=(p:Product)=>variantsFor(p).find(v=>v.size===sizeFor(p));
  const stockFor=(p:Product)=>p.product_colors?.length?(variantFor(p)?.stock||0):p.stock;
- const imagesFor=(p:Product)=>{const c=colorFor(p);const urls=(c?.product_color_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order).map(x=>x.image_url);return urls.length?urls:(p.image_url?[p.image_url]:[])};
+ const imagesFor=(p:Product)=>{const c=colorFor(p);const colourUrls=(c?.product_color_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order).map(x=>x.image_url);return [...new Set([...(p.image_url?[p.image_url]:[]),...colourUrls].filter(Boolean))]};
  function chooseColor(p:Product,id:string){setChosenColors(o=>({...o,[p.id]:id}));const next=p.product_colors?.find(c=>c.id===id);if(next?.product_variants?.length)setChosenSizes(o=>({...o,[p.id]:next.product_variants[0].size}));if(detail?.id===p.id)setGalleryIndex(0)}
  function add(p:Product){const size=sizeFor(p),color=colorFor(p),variant=variantFor(p),images=imagesFor(p);if(p.product_colors?.length&&!variant){setMsg('Please select an available size');return}if(stockFor(p)<1){setMsg('This colour and size is out of stock');return}
   setCart(old=>{const found=old.find(x=>x.product.id===p.id&&x.size===size&&(x.color||'')===(color?.color_name||'')&&(x.variant_id||'')===(variant?.id||''));return found?old.map(x=>x===found?{...x,qty:x.qty+1}:x):[...old,{product:p,size,qty:1,color:color?.color_name,variant_id:variant?.id,unit_price:Number(variant?.price??color?.price??p.price),images}]});
