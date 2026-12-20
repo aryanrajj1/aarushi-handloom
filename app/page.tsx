@@ -25,7 +25,7 @@ export default function Home(){
   if(baseError){console.error('Product catalogue query failed:',baseError);setLoadError('Products could not be loaded. Please verify the live Supabase URL, publishable key and public read permissions.');setLoading(false);return}
   const [{data:cats,error:catError},{data:colors,error:colorError}]=await Promise.all([
    supabase!.from('categories').select('id,name').eq('is_active',true).order('name'),
-   supabase!.from('product_colors').select('id,product_id,color_name,product_color_images(image_url,sort_order),product_variants(id,size,stock)')
+   supabase!.from('product_colors').select('id,product_id,color_name,price,product_color_images(image_url,sort_order),product_variants(id,size,stock)')
   ]);
   const categoryMap=new Map((cats||[]).map((c:any)=>[c.id,c.name]));
   const colorMap=new Map<string,ProductColor[]>();
